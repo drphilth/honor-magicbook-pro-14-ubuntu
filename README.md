@@ -32,6 +32,7 @@ With these packages, effectively everything:
 | Keyboard backlight (GNOME Quick Settings, off/low/high) | ✅ `honor-fmbp-kbdlight-dkms` (custom EC driver; re-login once after install) |
 | Battery charge-limit presets (40–70 / 70–90 / 95–100) | ✅ `honor-fmbp-config` (huawei-wmi + restore unit; BIOS ≥ 1.16) |
 | Fn keys, LEDs, keyboard quirks | ✅ native on kernel 7.0 + a small hwdb fix |
+| CPU power above the EC's 50 W clamp, High Performance Mode (Fn+P) | ⚙️ optional `honor-fmbp-perf` (yhshzh's daemon; Secure Boot off) — see [below](#optional-high-performance-mode-honor-fmbp-perf) |
 | Fingerprint (EgisTec ET171, SDCP/Windows-Hello match-on-chip) | ✅ [`honor-fmbp-libfprint-sdcp`](https://github.com/drphilth/honor-fmbp-libfprint-sdcp) (pulled in via Recommends) |
 
 ## Installing
@@ -69,10 +70,32 @@ One source package (`honor-fmbp`, in [`honor-fmbp/`](honor-fmbp/)) builds:
 | `honor-fmbp-config` | input/device quirks (udev + hwdb), touchscreen toggle, battery-threshold unit + presets, battery-extension dconf defaults |
 | `honor-fmbp-hwmon-dkms` | fan-RPM hwmon driver (EC, reverse-engineered) |
 | `honor-fmbp-kbdlight-dkms` | keyboard-backlight LED driver (EC `KBBL`; native GNOME/KDE control) |
+| `honor-fmbp-perf` | *optional* — yhshzh's High Performance Mode daemon + `honor-perf` CLI; see [below](#optional-high-performance-mode-honor-fmbp-perf) |
 | `honor-fmbp-archive-keyring` | the PPA's apt source + signing key (lets the offline installer "add the PPA" with no network) |
 
 Build locally with `cd honor-fmbp && dpkg-buildpackage -us -uc -b` (needs
-`debhelper`, `dh-dkms`).
+`debhelper`, `dh-dkms`, `python3`).
+
+## Optional: High Performance Mode (`honor-fmbp-perf`)
+
+Out of the box the EC holds CPU package power at **50 W**: it expects a keep-alive from
+Intel's Windows thermal framework that Linux doesn't send. yhshzh's
+[honor-fmbp-perf](https://github.com/yhshzh/honor-fmbp-perf) sends it while `thermald` runs,
+takes PL2 from the firmware's own policy and makes Fn+P switch between Smart Mode and High
+Performance (on AC, battery ≥ 20 %). Measured on a Core Ultra 9 285H under full load:
+50 W → 80 W (Smart Mode) → 93 W (High Performance)
+([analysis](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/blob/main/docs/hardware/performance.md)).
+
+```bash
+sudo apt install honor-fmbp-perf
+honor-perf status          # or: high | balanced | toggle
+```
+
+Not part of the metapackage. It needs **Secure Boot off**: it switches modes through
+huawei-wmi's debugfs files, which kernel lockdown blocks, and the service then stays
+inactive. Settings are in `/etc/default/honor-perf`; details in
+`/usr/share/doc/honor-fmbp-perf/README.Debian`. An interim solution until huawei-wmi gets
+`platform_profile` support and thermald sends the keep-alive itself.
 
 ## The DSDT fix
 
@@ -145,6 +168,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history (per-package detail in
   reference material for the Chinese-SKU cross-check (`dsdt/reference/fetch.sh`).
 - **EvernightFedora**'s FMB-P Fedora work — independent cross-check of the hardware
   matrix and the first ET171 fingerprint enablement.
+- **yhshzh** — the High Performance Mode analysis and `honor-fmbp-perf`.
 - The **libfprint** project — the fingerprint package tracks upstream's SDCP branch
   (merge request 547).
 

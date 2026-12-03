@@ -17,6 +17,23 @@ KEYRING_READY := $(shell if [ -s $(KEYRING_KEY) ] && ! grep -q PLACEHOLDER $(KEY
 # and generate its enable/start maintscript.
 override_dh_installsystemd:
 	dh_installsystemd --name=honor-battery-thresholds
+	dh_installsystemd -phonor-fmbp-perf --name=honor-perf
+
+# honor-fmbp-perf: upstream ships *.py scripts and a default file named after
+# the service; install them under the names its unit and docs use.
+PERF_SRC := src/honor-fmbp-perf
+PERF_DST := debian/honor-fmbp-perf
+execute_after_dh_install:
+	install -Dm755 $(PERF_SRC)/honor-perfd.py $(PERF_DST)/usr/libexec/honor-perfd
+	install -Dm755 $(PERF_SRC)/honor-perf.py $(PERF_DST)/usr/bin/honor-perf
+	install -Dm644 $(PERF_SRC)/honor-perf.default $(PERF_DST)/etc/default/honor-perf
+	install -Dm644 $(PERF_SRC)/README.md $(PERF_DST)/usr/share/doc/honor-fmbp-perf/README.upstream.md
+
+# Run honor-fmbp-perf's upstream unit tests (stdlib only, no hardware access).
+execute_after_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cd $(PERF_SRC) && python3 -I test_honor_perf.py
+endif
 
 # The kernel only applies an initrd DSDT override whose OEMRevision exceeds the
 # firmware table's (0x02 on FMB-P) — refuse to build a package that would ship
@@ -46,6 +63,10 @@ execute_before_dh_gencontrol:
 	test -s debian/honor-fmbp-config/usr/lib/udev/hwdb.d/61-honor-fmbp-keyboard.hwdb
 	test -s debian/honor-fmbp-config/etc/default/honor-fmbp-battery
 	test -s debian/honor-fmbp-config/etc/dconf/db/local.d/00-honor-fmbp-battery
+	test -x debian/honor-fmbp-perf/usr/libexec/honor-perfd
+	test -x debian/honor-fmbp-perf/usr/bin/honor-perf
+	test -s debian/honor-fmbp-perf/etc/default/honor-perf
+	test -s debian/honor-fmbp-perf/usr/lib/systemd/system/honor-perf.service
 	# Keyring payload is only staged when the real key is present (see -N above).
 	if [ "$(KEYRING_READY)" = yes ]; then \
 		test -s debian/honor-fmbp-archive-keyring/etc/apt/sources.list.d/honor-fmbp.sources; \
