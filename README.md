@@ -8,8 +8,9 @@ sudo add-apt-repository ppa:drphilth/honor-fmbp
 sudo apt install honor-magicbook-pro-14
 ```
 
-Out of the box this laptop **cannot even boot an installer usefully**: a load-time abort
-in the OEM ACPI DSDT hides the NVMe drive and kills the touchpad. This repo ships the
+Out of the box this laptop **cannot even boot an installer usefully** (BIOS up to 1.16):
+a load-time abort in the OEM ACPI DSDT hides the NVMe drive and kills the touchpad. BIOS
+1.17 and later fix that in firmware, but never power the touchscreen. This repo ships the
 corrected DSDT plus everything else the hardware needs, packaged so it stays applied
 across kernel and BIOS-unrelated updates.
 
@@ -87,10 +88,14 @@ your own firmware dump): [`dsdt/`](dsdt/).
 
 **Two BIOS SKUs exist** (global / Chinese), identical except for six NVS base addresses;
 `honor-fmbp-dsdt` ships both tables and auto-detects yours at install time.
-**BIOS 1.17** fixes the NFC0 load abort in firmware but still lacks the touchscreen
-power resource, so the override is still needed (for the touchscreen only); the shipped
-tables are expected to work there (1.17 changes only `NFC0`, OEM revision stays `0x02`),
-but this is not yet confirmed on 1.17 hardware.
+**BIOS 1.17 and 1.18** (identical ACPI tables) fix the NFC0 load abort in firmware but
+still lack the touchscreen power resource, so the override is still needed (for the
+touchscreen only). The OEM revision stays `0x02`, so our `0x03` tables still apply.
+On 1.18 the stock table was confirmed to load completely, and a table built from that
+machine's firmware with [`dsdt/build.sh`](dsdt/) powers the touchscreen
+([colorcube#22](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/issues/22));
+the shipped tables (built from 1.13) differ from it only in the NFC0 code that both
+remove, but have not been tested on 1.17/1.18 hardware themselves.
 The **global** variant is hardware-tested (this project's reference unit). The
 **Chinese** variant is built through the same pipeline but **unverified on real
 hardware** — if you own a Chinese-SKU unit, please test and report back in an issue.

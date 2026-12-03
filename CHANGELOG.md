@@ -37,8 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Documentation
 - Battery charge-limit presets work on BIOS 1.13 too, not only 1.16+.
-- BIOS 1.17 notes: it fixes the NVMe/touchpad DSDT bug in firmware, but the
-  touchscreen still needs this package's DSDT.
+- BIOS 1.17/1.18 notes: they fix the NVMe/touchpad DSDT bug in firmware (confirmed
+  on 1.18 hardware), but the touchscreen still needs this package's DSDT. On these
+  BIOS versions the stock Ubuntu ISO installs fine; the remastered ISO is optional.
 - `dsdt/build.sh` handles BIOS 1.17 tables and future OEM revision bumps.
 
 ## [1.0.5] — 2026-07-11

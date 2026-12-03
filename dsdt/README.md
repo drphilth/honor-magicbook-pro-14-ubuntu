@@ -18,7 +18,8 @@ The input must be the **stock** firmware table: dump it while no override is act
 (`build.sh` refuses an already-patched table). Output lands in `patched/`
 (`dsdt.global.aml`, `dsdt.chinese.aml`, `clean-fix.patch`).
 
-**BIOS 1.17** already fixes the NFC0 load abort in firmware (the `GNUM` call moved into
+**BIOS 1.17 and 1.18** (identical ACPI tables; 1.18 tested on hardware) already fix
+the NFC0 load abort in firmware (the `GNUM` call moved into
 `NFC0._CRS`); `build.sh` detects that, skips step [2] and only injects the touchscreen
 power resource. The OEM revision is always set to the firmware's revision + 1.
 
@@ -34,7 +35,7 @@ power resource. The OEM revision is always set to the firmware's revision + 1.
    - `Device (NFC0)` on `\_SB.PC00.I2C1` (HID `NTAG0001`, I2C `0x0057`), and/or
    - the `XHCI._PS0.PS0X` / `._PS3.PS3X` externals + their `PS0X()`/`PS3X()` calls.
 4. **Bump OEM revision by +1** (must exceed the firmware's — `0x02` on BIOS
-   1.13/1.16/1.17 — or the override is ignored). This is required regardless of which edit wins.
+   1.13/1.16/1.17/1.18 — or the override is ignored). This is required regardless of which edit wins.
 5. Prefer overriding a **single small SSDT** if the culprit lives there, rather than
    shipping the whole 528 KB DSDT.
 

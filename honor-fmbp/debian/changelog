@@ -12,8 +12,9 @@ honor-fmbp (1.0.6) UNRELEASED; urgency=medium
     Fn+F1/F2/F3/F5/F7/F8/F10/F11. (colorcube)
   * honor-fmbp-config: charge-limit docs no longer claim BIOS >= 1.16 is
     required; the presets are enforced on BIOS 1.13 as well (colorcube).
-  * honor-fmbp-dsdt: README.Debian documents BIOS 1.17 (fixes the NFC0 load
-    abort in firmware, still lacks the touchscreen PowerResource) and that
+  * honor-fmbp-dsdt: README.Debian documents BIOS 1.17 and 1.18 (same ACPI
+    tables; fix the NFC0 load abort in firmware, still lack the touchscreen
+    PowerResource; 1.18 confirmed on hardware, EC map unchanged) and that
     the global/Chinese NVS split may follow the memory configuration.
   * dsdt/build.sh (not packaged): BIOS 1.17 aware. Only removes a GNUM call
     that runs at table load (NFC0 body depth), leaving the one 1.17 moved

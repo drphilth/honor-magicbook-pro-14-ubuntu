@@ -3,8 +3,9 @@ honor-fmbp-dsdt — corrected DSDT for the HONOR MagicBook Pro 14 (FMB-P)
 
 Why this is boot-critical
 -------------------------
-The stock FMB-P firmware DSDT runs an NFC0/GNUM method at table-load that aborts,
-which stops the kernel seeing the NVMe root device and breaks the touchpad. The
+Up to BIOS 1.16 the stock FMB-P firmware DSDT runs an NFC0/GNUM method at
+table-load that aborts, which stops the kernel seeing the NVMe root device and
+breaks the touchpad (fixed in firmware since 1.17). The
 same table also never powers the FocalTech touchscreen. This package replaces the
 DSDT early (initramfs early-cpio via CONFIG_ACPI_TABLE_UPGRADE), with the OEM
 revision bumped from 0x02 to 0x03 so the kernel accepts the override, and injects a
@@ -14,12 +15,16 @@ BIOS versions
 -------------
 BIOS 1.13 and 1.16 carry a byte-identical DSDT template. BIOS 1.17 fixes the NFC0
 load abort itself (the GNUM call moved from table load into NFC0._CRS) and changes
-nothing else in the DSDT; the touchscreen PowerResource is still missing there. The
-firmware fills in OEM revision 0x02 at boot on all three, so the shipped rev-0x03
+nothing else in the DSDT; the touchscreen PowerResource is still missing there. BIOS
+1.18 has the same ACPI tables as 1.17; on 1.18 hardware the stock table loads
+completely and the EC register map (fans, KBBL, charge limit) is unchanged. The
+firmware fills in OEM revision 0x02 at boot on all of them, so the shipped rev-0x03
 tables (built from 1.13) still apply and, since 1.17's only change is in code the
-override removes anyway, should behave the same. Not yet confirmed on 1.17 hardware:
-if the touchscreen stays dead on 1.17, rebuild from your own firmware with dsdt/build.sh
-(it detects the 1.17 NFC0 and bumps the revision above whatever the firmware reports).
+override removes anyway, should behave the same. A table built from 1.18 firmware
+with dsdt/build.sh was confirmed on hardware; the shipped tables have not been
+tested on 1.17/1.18 yet. If the touchscreen stays dead there, rebuild from your own
+firmware with dsdt/build.sh (it detects the fixed NFC0 and bumps the revision above
+whatever the firmware reports).
 
 Two BIOS SKUs (global and Chinese)
 ----------------------------------
