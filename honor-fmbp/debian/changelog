@@ -33,6 +33,9 @@ honor-fmbp (1.0.6) UNRELEASED; urgency=medium
     a brightness change could leave the EC at a stale level).
     (colorcube/Linux-on-Honor-Magicbook-14-Pro#38)
   * honor-fmbp-hwmon-dkms: label the fans (fan1/fan2) in sensors.
+  * honor-fmbp-hwmon-dkms: read the RPM word hi/lo/hi and retry if the high
+    byte changed, so a speed crossing a multiple of 256 RPM between the two
+    EC reads no longer yields a value off by 256.
   * honor-fmbp-hwmon-dkms, honor-fmbp-kbdlight-dkms: add a DMI device table,
     so udev can autoload the modules on the FMB-P via the DMI modalias. The
     modules-load.d drop-ins stay until that is confirmed on hardware.

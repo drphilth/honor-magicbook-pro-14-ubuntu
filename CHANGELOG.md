@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - The touchscreen udev rules no longer log errors on every boot.
 - Installing no longer risks corrupting a custom `/etc/dconf/profile/user`
   that lacks a trailing newline.
+- Fan RPM readings no longer spike by 256 RPM now and then (the two bytes of
+  a reading could come from different EC updates).
 
 ### Changed
 - `sensors` labels the two fans.
