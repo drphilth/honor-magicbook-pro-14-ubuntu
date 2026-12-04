@@ -88,7 +88,8 @@ your own firmware dump): [`dsdt/`](dsdt/).
 `honor-fmbp-dsdt` ships both tables and auto-detects yours at install time.
 The **global** variant is hardware-tested (this project's reference unit). The
 **Chinese** variant is built through the same pipeline but **unverified on real
-hardware** — if you own a Chinese-SKU unit, please test and report back in an issue.
+hardware** — if you own a Chinese-SKU unit, please test and report back in an issue
+(with `sudo honor-fmbp-diag` output, see [Reporting problems](#reporting-problems)).
 
 ## Secure Boot
 
@@ -133,6 +134,15 @@ iso/          step-0 install-ISO builder + offline pre-first-boot helper
 dsdt/         the pipeline that produced the shipped DSDTs (transparency / future BIOSes)
 docs/         root-cause analysis of the DSDT defect
 ```
+
+## Reporting problems
+
+Open an issue and include the output of `sudo honor-fmbp-diag` (in `honor-fmbp-config`).
+It is a read-only Markdown report of the firmware, DSDT override state, devices, drivers
+and packages, and prints no serial numbers, UUIDs, MAC addresses or the Windows product
+key. It is the same tool as in
+[colorcube's Fedora/Arch collection](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro),
+so reports compare across distributions.
 
 ## Changelog
 

@@ -20,6 +20,13 @@ Comment: Decompiled from the FMB-P system firmware's ACPI DSDT, minimally
  interoperability fix, in line with the long-standing community practice of
  publishing corrected laptop DSDTs.
 
+Files: bin/honor-fmbp-diag
+Copyright: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+           2026 Manuel Rüger (Ubuntu/Debian adaptation)
+License: GPL-2+
+Comment: From https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
+ (tools/honor-fmbp-diag).
+
 License: GPL-2
  This package is free software; you can redistribute it and/or modify it
  under the terms of the GNU General Public License as published by the
@@ -32,3 +39,12 @@ License: OEM-firmware-derived
  Derived, for interoperability, from the ACPI firmware shipped with the covered
  hardware, with only the minimal changes required to boot Linux on it.
  Redistributed to owners of that hardware; see Comment above.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by the
+ Free Software Foundation; either version 2 of the License, or (at your
+ option) any later version.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 2 can be found in "/usr/share/common-licenses/GPL-2".

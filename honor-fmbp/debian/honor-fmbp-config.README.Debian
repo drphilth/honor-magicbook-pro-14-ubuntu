@@ -42,4 +42,18 @@ Quick Settings brightness control — no extension needed. gnome-shell enumerate
 keyboard backlights at startup, so after first install you may need to log out and
 back in for the control to show up.
 
+Reporting a problem: honor-fmbp-diag
+------------------------------------
+honor-fmbp-diag prints a read-only status report as Markdown: firmware and DSDT
+(variant, OEM revision, whether the override is in the initramfs or shadowed by a
+GRUB-loaded table), input devices, drivers, DKMS state, battery thresholds and the
+installed honor-fmbp packages. It changes nothing and prints no serial numbers,
+UUIDs, MAC addresses or the MSDM (Windows product key) table.
+
+  sudo honor-fmbp-diag > report.md      # attach or paste into the GitHub issue
+
+Without sudo the root-only checks (firmware DSDT, kernel log, initramfs) show
+"n/a (needs root)". Ported from colorcube's Linux-on-Honor-Magicbook-14-Pro
+(tools/honor-fmbp-diag), so reports read the same for Fedora, Arch and Ubuntu.
+
  -- Philip Walsh <packages@drphilth.com>

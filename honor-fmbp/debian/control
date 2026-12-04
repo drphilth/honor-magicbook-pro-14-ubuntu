@@ -65,6 +65,10 @@ Description: HONOR MagicBook Pro 14 (FMB-P) input, device and power quirks
     persist it across reboots);
   * a dconf default aligns the GNOME "Battery Health Charging" extension's
     Quick Settings presets with the ranges huawei-wmi actually enforces.
+ .
+ Diagnostics: /usr/bin/honor-fmbp-diag prints a read-only Markdown report
+ (firmware, DSDT override state, devices, drivers, battery) to paste into a
+ bug report. It prints no serial numbers, UUIDs or MAC addresses.
 
 Package: honor-fmbp-archive-keyring
 Architecture: all
