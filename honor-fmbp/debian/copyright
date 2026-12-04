@@ -6,6 +6,14 @@ Files: *
 Copyright: 2025-2026 Philip Walsh <packages@drphilth.com>
 License: GPL-2
 
+Files: src/honor-fmbp-huawei-wmi/huawei-wmi-*.c src/honor-fmbp-huawei-wmi/platform-profile-v5/*
+Copyright: 2018 Ayman Bagabas <ayman.bagabas@gmail.com>
+           2026 Fuwei Xie (platform_profile series)
+           Linux kernel contributors
+Comment: Linux drivers/platform/x86/huawei-wmi.c (SPDX GPL-2.0) with patches,
+ see src/honor-fmbp-huawei-wmi/README.md.
+License: GPL-2
+
 Files: dsdt/dsdt.global.aml dsdt/dsdt.chinese.aml
 Copyright: HONOR Device Co., Ltd. (original firmware DSDT); 2025-2026 Philip Walsh (fixes)
 License: OEM-firmware-derived

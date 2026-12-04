@@ -70,14 +70,19 @@ Package: honor-fmbp-huawei-wmi-dkms
 Architecture: all
 Depends: ${misc:Depends}
 Description: HONOR MagicBook Pro 14 (FMB-P) hotkeys for huawei-wmi (DKMS, optional)
- Replaces the in-tree huawei-wmi driver with the same mainline v7.0 source
- plus the FMB-P hotkey codes: F3 touchpad on/off, F8 camera access toggle,
- Fn+P (KEY_PROG1), Fn+R (refresh-rate toggle), and silences the EC
+ Replaces the in-tree huawei-wmi driver with the same mainline source (v7.0
+ or v7.3) plus the FMB-P hotkey codes: F3 touchpad on/off, F8 camera access
+ toggle, Fn+P, Fn+R (refresh-rate toggle), and silences the EC
  notifications that otherwise log "Unknown key pressed" hundreds of times
  per boot.
  .
- Only built for 7.0 kernels (dkms BUILD_EXCLUSIVE_KERNEL); on any other
- kernel the in-tree driver is used. Under Secure Boot the module must be
+ On 7.3 kernels it also carries Fuwei Xie's platform_profile series (v5,
+ under review upstream): the desktop power mode switches the firmware
+ between Smart Mode and High Performance, and Fn+P is reported back. On
+ 7.0 Fn+P is a KEY_PROG1 key press.
+ .
+ Only built for 7.0 and 7.3 kernels (dkms BUILD_EXCLUSIVE_KERNEL); on any
+ other kernel the in-tree driver is used. Under Secure Boot the module must be
  signed with an enrolled MOK, otherwise huawei-wmi (and with it the battery
  charge limit) does not load at all - see the README.
 
