@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Based on honor-perf.service from yhshzh/honor-fmbp-perf v0.1.2
+# Based on honor-perf.service from yhshzh/honor-fmbp-perf v0.1.3
 # (src/honor-fmbp-perf/honor-perf.service); Debian paths.
 [Unit]
 Description=HONOR MagicBook Pro 14 (FMB-P) performance mode daemon

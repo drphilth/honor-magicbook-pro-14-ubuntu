@@ -24,7 +24,7 @@ Files: src/honor-fmbp-perf/* debian/honor-fmbp-perf.honor-perf.service
 Copyright: 2026 yhshzh <https://github.com/yhshzh>
 License: GPL-2+
 Comment: Vendored unmodified from https://github.com/yhshzh/honor-fmbp-perf
- tag v0.1.2 (commit 27fc321). The systemd unit is adapted (Debian paths).
+ tag v0.1.3 (commit 5303083). The systemd unit is adapted (Debian paths).
 
 License: GPL-2
  This package is free software; you can redistribute it and/or modify it
