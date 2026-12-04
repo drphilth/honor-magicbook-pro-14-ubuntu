@@ -1,7 +1,7 @@
 honor-fmbp-perf — High Performance Mode for the HONOR MagicBook Pro 14 (FMB-P)
 =============================================================================
 
-This is yhshzh's honor-fmbp-perf v0.1.1 (https://github.com/yhshzh/honor-fmbp-perf),
+This is yhshzh's honor-fmbp-perf v0.1.2 (https://github.com/yhshzh/honor-fmbp-perf),
 packaged unmodified. Upstream's README is README.upstream.md in this directory;
 the analysis behind it is colorcube/Linux-on-Honor-Magicbook-14-Pro#27.
 
@@ -30,8 +30,11 @@ in /etc/default/honor-perf; restart the service after editing it.
 Requirements
 ------------
 - Kernel lockdown off, i.e. Secure Boot disabled. The daemon switches modes
-  through huawei-wmi's debugfs files, which lockdown refuses; the service is then
-  skipped ("Skipped due to 'exec-condition'" in `systemctl status honor-perf`).
+  through huawei-wmi's debugfs files, which lockdown refuses; the daemon then
+  exits at startup with an error naming Secure Boot (`systemctl status honor-perf`,
+  `journalctl -u honor-perf`) and is not restarted. On hardware other than the
+  FMB-P it exits the same way (override: HONOR_PERF_IGNORE_DMI=1 in
+  /etc/default/honor-perf).
   Check with `cat /sys/kernel/security/lockdown` ([none] is needed).
 - thermald running with --adaptive (Ubuntu's thermald.service does this).
 - The stock huawei-wmi module. With the optional honor-fmbp-huawei-wmi-dkms, Fn+P

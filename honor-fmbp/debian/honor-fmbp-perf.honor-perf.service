@@ -1,24 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Based on honor-perf.service from yhshzh/honor-fmbp-perf v0.1.1
-# (src/honor-fmbp-perf/honor-perf.service); Debian paths and start conditions.
+# Based on honor-perf.service from yhshzh/honor-fmbp-perf v0.1.2
+# (src/honor-fmbp-perf/honor-perf.service); Debian paths.
 [Unit]
 Description=HONOR MagicBook Pro 14 (FMB-P) performance mode daemon
 Documentation=file:///usr/share/doc/honor-fmbp-perf/README.Debian
 After=thermald.service sys-kernel-debug.mount systemd-logind.service
-# Only on the FMB-P: the daemon exits non-zero elsewhere, which would make
-# Restart=on-failure loop forever.
-ConditionFirmware=smbios-field(sys_vendor = HONOR)
-ConditionFirmware=smbios-field(product_name = FMB-P)
 
 [Service]
-# Mode switching writes huawei-wmi's debugfs files, which kernel lockdown
-# (on by default under Secure Boot) refuses; skip instead of failing every 2 s.
-ExecCondition=/bin/sh -c '! grep -qsE "[[](integrity|confidentiality)[]]" /sys/kernel/security/lockdown'
 EnvironmentFile=-/etc/default/honor-perf
 ExecStart=/usr/libexec/honor-perfd
 RuntimeDirectory=honor-perf
 Restart=on-failure
 RestartSec=3s
+# Unsupported machine or kernel lockdown (69), invalid config (78): the daemon
+# exits with a clear error, and restarting won't help.
+RestartPreventExitStatus=69 78
 NoNewPrivileges=yes
 
 [Install]

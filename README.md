@@ -92,8 +92,8 @@ honor-perf status          # or: high | balanced | toggle
 ```
 
 Not part of the metapackage. It needs **Secure Boot off**: it switches modes through
-huawei-wmi's debugfs files, which kernel lockdown blocks, and the service then stays
-inactive. Settings are in `/etc/default/honor-perf`; details in
+huawei-wmi's debugfs files, which kernel lockdown blocks; the service then stops at
+startup with an error saying so. Settings are in `/etc/default/honor-perf`; details in
 `/usr/share/doc/honor-fmbp-perf/README.Debian`. An interim solution until huawei-wmi gets
 `platform_profile` support and thermald sends the keep-alive itself.
 

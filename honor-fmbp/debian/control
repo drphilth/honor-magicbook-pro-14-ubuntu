@@ -84,7 +84,7 @@ Architecture: all
 Depends: python3, thermald, ${misc:Depends}
 Recommends: libnotify-bin
 Description: HONOR MagicBook Pro 14 (FMB-P) High Performance Mode daemon (optional)
- yhshzh's honor-fmbp-perf (v0.1.1): a small daemon (honor-perfd) and CLI
+ yhshzh's honor-fmbp-perf (v0.1.2): a small daemon (honor-perfd) and CLI
  (honor-perf) that bring the FMB-P's High Performance Mode to Linux until
  huawei-wmi gains platform_profile support and thermald handles the Intel DTT
  keep-alive. It sends the DTT "imok" keep-alive while thermald runs, which
@@ -94,8 +94,8 @@ Description: HONOR MagicBook Pro 14 (FMB-P) High Performance Mode daemon (option
  keeps power-profiles-daemon in step.
  .
  Needs kernel lockdown off (Secure Boot disabled): lockdown blocks the
- debugfs writes, and the service then stays inactive. Starts only on HONOR
- FMB-P hardware.
+ debugfs writes; the service then stops at startup with an error saying so.
+ On other hardware it stops the same way.
 
 Package: honor-magicbook-pro-14
 Architecture: all
