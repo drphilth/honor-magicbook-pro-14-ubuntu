@@ -20,6 +20,11 @@ honor-fmbp (1.0.6) UNRELEASED; urgency=medium
     that runs at table load (NFC0 body depth), leaving the one 1.17 moved
     into NFC0._CRS; bumps the OEM revision to firmware revision + 1 instead
     of hard-coding 0x02 -> 0x03; refuses an already-patched input table.
+    Reads /sys/firmware/acpi/tables/DSDT by default (dsdt/original/ still
+    works), takes --table/--dsl/--out/--no-touchscreen/--no-derive/--help,
+    works in a temporary directory and writes --out only on success, and
+    detects the input SKU, deriving the other one in either direction
+    (input handling from colorcube's port).
   * honor-fmbp-kbdlight-dkms: report Fn+Space level changes to the desktop.
     The EC cycles KBBL itself; the driver now polls it (poll_ms, default
     300, 0 = off) and signals changes via brightness_hw_changed, so the

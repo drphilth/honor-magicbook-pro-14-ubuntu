@@ -40,7 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - BIOS 1.17/1.18 notes: they fix the NVMe/touchpad DSDT bug in firmware (confirmed
   on 1.18 hardware), but the touchscreen still needs this package's DSDT. On these
   BIOS versions the stock Ubuntu ISO installs fine; the remastered ISO is optional.
-- `dsdt/build.sh` handles BIOS 1.17 tables and future OEM revision bumps.
+- `dsdt/build.sh` handles BIOS 1.17 tables and future OEM revision bumps, reads
+  the live table from `/sys` by default (`--table`/`--dsl`/`--out` for saved
+  inputs), accepts a Chinese-SKU table as input, and has `--help`.
 
 ## [1.0.5] — 2026-07-11
 

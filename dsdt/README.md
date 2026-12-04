@@ -9,14 +9,23 @@ binary, and we do **not** blindly replicate denis-bb's patch — see
 ## Usage
 
 ```bash
-mkdir -p dsdt/original
-sudo cat /sys/firmware/acpi/tables/DSDT > dsdt/original/DSDT   # or acpidump -b's dsdt.dat
-IASL=/path/to/iasl dsdt/build.sh                                 # IASL= optional
+sudo dsdt/build.sh                          # this machine's /sys/firmware/acpi/tables/DSDT
+dsdt/build.sh --table path/to/DSDT          # a saved stock table (sysfs copy, acpidump -b's dsdt.dat)
+dsdt/build.sh --dsl path/to/stock.dsl       # a stock disassembly, e.g. reference/honor-fmb-p-dsdt/original/
+IASL=/path/to/iasl dsdt/build.sh ...        # IASL= optional
 ```
 
-The input must be the **stock** firmware table: dump it while no override is active
-(`build.sh` refuses an already-patched table). Output lands in `patched/`
-(`dsdt.global.aml`, `dsdt.chinese.aml`, `clean-fix.patch`).
+Other options: `--out DIR` (default `dsdt/patched/`), `--no-touchscreen` (skip step
+[2b]), `--no-derive` (build only the input's SKU), `--help`. A table at
+`dsdt/original/DSDT` or `dsdt/original/dsdt.dat` is still picked up when no input is
+given. The work happens in a temporary directory; `--out` is only written once
+every step has succeeded.
+
+The input must be the **stock** firmware table: while an override is active, `/sys`
+shows the overridden table, and `build.sh` refuses it. Either SKU works as input
+(detected from the GNVS base); the other one is derived. Output in `patched/`:
+`dsdt.global.aml`, `dsdt.chinese.aml`, `clean-fix.patch`, plus `dsdt.aml`/`dsdt.dsl`
+(the input SKU's table and patched source).
 
 **BIOS 1.17 and 1.18** (identical ACPI tables; 1.18 tested on hardware) already fix
 the NFC0 load abort in firmware (the `GNUM` call moved into
@@ -63,7 +72,10 @@ grep -m1 DefinitionBlock patched/dsdt.dsl                 # OEM revision = firmw
 ## Pipeline
 
 `build.sh` automates decompile → patch (steps [2]–[4]) → recompile → record the diff →
-derive the Chinese-SKU table. Dumping the table is up to you (see Usage).
+derive the other SKU's table (steps [7]–[8]). Input handling (`--table`/`--dsl`/`--out`,
+reading `/sys` directly, the temporary work directory, SKU detection) follows
+colorcube's port in
+[Linux-on-Honor-Magicbook-14-Pro](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/tree/main/dsdt).
 If `iasl -d` fails with `AE_ALREADY_EXISTS`, exclude the SSDT that defines
 `HS03._UPC` (denis-bb's was `ssdt23.dat`; ours may differ) and re-run.
 
@@ -91,7 +103,8 @@ current BIOSes):
 
 - `reference/` — denis-bb's `.patch` + `original/` & `patched/` `.dsl` (pulled by
   `reference/fetch.sh`). For diffing only; never boot these directly.
-- `original/`  — raw `acpidump` output. **⚠️ Never committed** — `.gitignore`d because it
+- `original/`  — optional, raw `acpidump` output (old input location; `--table` is preferred). **⚠️ Never committed** — `.gitignore`d because it
   includes the **MSDM** table (the machine's Windows OEM product key). `acpidump -b` emits
   MSDM alongside DSDT/SSDTs, so keep *every* raw dump out of git (see `.gitignore`).
-- `patched/`   — our edited `dsdt.dsl` and compiled `dsdt.aml` (the deliverable).
+- `patched/`   — default `--out`: the compiled tables (the deliverable), `dsdt.dsl` and
+  `clean-fix.patch`.
