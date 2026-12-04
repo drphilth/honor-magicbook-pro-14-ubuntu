@@ -69,6 +69,10 @@ EPP_NAMES = ('default', 'performance', 'balance_performance', 'balance_power', '
 # What power-profiles-daemon/tuned-ppd write for 'balanced' on AC; the kernel
 # reports a written 128 by its name.
 PROFILE_BALANCED_EPP = ('balance_performance', '128')
+# What a balanced profile can leave in Smart Mode on either power supply
+# (power-profiles-daemon writes balance_power on battery). A power-saver or
+# performance profile leaves something else.
+SMART_BALANCED_EPP = PROFILE_BALANCED_EPP + ('balance_power', '192')
 
 
 def load_config():
@@ -333,7 +337,12 @@ def notify(body):
         )
 
 
-def set_epp(mode, ac, ac_balanced_epp='64'):
+def set_epp(mode, ac, ac_balanced_epp='64', only=None):
+    """Write the EPP for a mode and power supply.
+
+    With only, write a CPU policy only if its current EPP is one of those
+    values, so an EPP another profile set stays.
+    """
     if mode:
         value = 'performance'
     elif ac:
@@ -344,7 +353,8 @@ def set_epp(mode, ac, ac_balanced_epp='64'):
         value = 'balance_performance'
     for path in CPUFREQ.glob('policy*/energy_performance_preference'):
         try:
-            path.write_text(value + '\n')
+            if only is None or path.read_text().strip() in only:
+                path.write_text(value + '\n')
         except OSError:
             pass
 
@@ -441,9 +451,20 @@ class Controller:
             else:
                 # The kept profile set its own EPP; don't overwrite it.
                 keep_epp = profile not in (None, 'balanced')
-        if changed or self.last_epp_key != (mode, ac):
-            if not keep_epp:
-                set_epp(mode, ac, self.config['ac_balanced_epp'])
+        if first and not changed:
+            pass
+        elif changed or self.last_epp_key != (mode, ac):
+            epp = self.config['ac_balanced_epp']
+            if keep_epp:
+                pass
+            elif (changed or mode or self.last_epp_key is None
+                    or self.last_epp_key[0] != mode):
+                set_epp(mode, ac, epp)
+            else:
+                # Only the power supply changed in Smart Mode: replace a
+                # balanced EPP or our own, but keep one a power-saver or
+                # performance profile set.
+                set_epp(mode, ac, epp, only=SMART_BALANCED_EPP + (epp,))
             self.last_epp_key = (mode, ac)
         elif not mode and ac and self.config['ac_balanced_epp']:
             restore_ac_balanced_epp(self.config['ac_balanced_epp'])

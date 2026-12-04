@@ -27,7 +27,7 @@ Pure Python 3 standard library daemon (`honor-perfd`) + unprivileged CLI (`honor
 3. **Gated Intel DTT `IMOK` keep-alive:**
    - Writes `0` to `/sys/bus/platform/devices/INTC1042:00/imok` periodically **only while `thermald.service` is active**, lifting the EC's 50 W failsafe clamp while letting the EC reclaim failsafe control if `thermald` stops.
 4. **AC Balanced EPP fix (`64`):**
-   - `power-profiles-daemon`'s `balanced` profile sets `balance_performance` (EPP `128`), which kept the 225H around ~25 W under load. `honor-perfd` writes numeric `64` on AC Smart Mode (matching Honor's 225H AC policy), `performance` on High Performance, and `balance_performance` on battery.
+   - `power-profiles-daemon`'s `balanced` profile sets `balance_performance` (EPP `128`), which kept the 225H around ~25 W under load. `honor-perfd` writes numeric `64` on AC Smart Mode (matching Honor's 225H AC policy), `performance` on High Performance, and `balance_performance` on battery. In Smart Mode it preserves a saved `power-saver` profile and EPP at startup (while resetting a stale `performance` profile to `balanced`), and leaves a `power-saver` or `performance` EPP alone when the power supply changes.
 5. **`Fn+P` support, desktop notifications, and optional AC auto-switching:**
    - Detects physical `Fn+P` switches (via `/dev/kmsg` on stock `huawei-wmi` plus 2 s `GTUB`/`ODVP` polling fallback) and sends replacing notifications via `notify-send` to the active local seat user.
    - Optional automatic High Performance on AC above a configurable battery percentage (disabled by default; respects manual `Fn+P` / CLI overrides).
