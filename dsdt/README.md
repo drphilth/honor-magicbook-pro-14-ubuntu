@@ -6,6 +6,32 @@ binary, and we do **not** blindly replicate denis-bb's patch — see
 [`../docs/dsdt-root-cause.md`](../docs/dsdt-root-cause.md) for why (his patch mixes
 ~14 cosmetic/toolchain edits with 1–2 genuine ones and mis-states the mechanism).
 
+## Usage
+
+```bash
+sudo dsdt/build.sh                          # this machine's /sys/firmware/acpi/tables/DSDT
+dsdt/build.sh --table path/to/DSDT          # a saved stock table (sysfs copy, acpidump -b's dsdt.dat)
+dsdt/build.sh --dsl path/to/stock.dsl       # a stock disassembly, e.g. reference/honor-fmb-p-dsdt/original/
+IASL=/path/to/iasl dsdt/build.sh ...        # IASL= optional
+```
+
+Other options: `--out DIR` (default `dsdt/patched/`), `--no-touchscreen` (skip step
+[2b]), `--no-derive` (build only the input's SKU), `--help`. A table at
+`dsdt/original/DSDT` or `dsdt/original/dsdt.dat` is still picked up when no input is
+given. The work happens in a temporary directory; `--out` is only written once
+every step has succeeded.
+
+The input must be the **stock** firmware table: while an override is active, `/sys`
+shows the overridden table, and `build.sh` refuses it. Either SKU works as input
+(detected from the GNVS base); the other one is derived. Output in `patched/`:
+`dsdt.global.aml`, `dsdt.chinese.aml`, `clean-fix.patch`, plus `dsdt.aml`/`dsdt.dsl`
+(the input SKU's table and patched source).
+
+**BIOS 1.17 and 1.18** (identical ACPI tables; 1.18 tested on hardware) already fix
+the NFC0 load abort in firmware (the `GNUM` call moved into
+`NFC0._CRS`); `build.sh` detects that, skips step [2] and only injects the touchscreen
+power resource. The OEM revision is always set to the firmware's revision + 1.
+
 ## Clean approach (not "remove everything until it boots")
 
 1. **Evidence first** — capture the *runtime* ACPI error from `dmesg`/`journalctl`
@@ -17,8 +43,8 @@ binary, and we do **not** blindly replicate denis-bb's patch — see
 3. **Bisect the two real candidates** independently and test which restores USB:
    - `Device (NFC0)` on `\_SB.PC00.I2C1` (HID `NTAG0001`, I2C `0x0057`), and/or
    - the `XHCI._PS0.PS0X` / `._PS3.PS3X` externals + their `PS0X()`/`PS3X()` calls.
-4. **Bump OEM revision by +1** (must exceed firmware's `0x02`, or the override is
-   ignored). This is required regardless of which edit wins.
+4. **Bump OEM revision by +1** (must exceed the firmware's — `0x02` on BIOS
+   1.13/1.16/1.17/1.18 — or the override is ignored). This is required regardless of which edit wins.
 5. Prefer overriding a **single small SSDT** if the culprit lives there, rather than
    shipping the whole 528 KB DSDT.
 
@@ -33,20 +59,28 @@ grep -n 'DefinitionBlock'    patched/dsdt.dsl
 
 ## Cross-check
 
-After editing, diff the *kinds* of changes against the reference patch:
+After a build, check the *kinds* of changes:
 ```bash
-diff <(grep -c 'EFUN.CRFI' reference/patched/dsdt.global.dsl) \
-     <(grep -c 'EFUN.CRFI' patched/dsdt.dsl)   # both should be 0
-grep -c 'Device (NFC0)' patched/dsdt.dsl        # expect 0
+grep -c 'EFUN.CRFI' patched/dsdt.dsl                      # expect 0 (toolchain-forced, step [4])
+grep -c 'Device (NFC0)' patched/dsdt.dsl                  # expect 1 — we keep the device
+grep -B1 'GNUM (0x0014080A)' patched/dsdt.dsl             # 1.13/1.16: nothing; 1.17: only inside _CRS
+grep -c 'Name (TD_P, Package' patched/dsdt.dsl            # expect 1 (touchscreen fix)
+grep -m1 DefinitionBlock patched/dsdt.dsl                 # OEM revision = firmware + 1
 ```
+(denis-bb's reference patch instead deletes `NFC0` entirely, so its counts differ.)
 
 ## Pipeline
 
-`build.sh` automates dump → decompile → (manual edit) → recompile → validate.
+`build.sh` automates decompile → patch (steps [2]–[4]) → recompile → record the diff →
+derive the other SKU's table (steps [7]–[8]). Input handling (`--table`/`--dsl`/`--out`,
+reading `/sys` directly, the temporary work directory, SKU detection) follows
+colorcube's port in
+[Linux-on-Honor-Magicbook-14-Pro](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/tree/main/dsdt).
 If `iasl -d` fails with `AE_ALREADY_EXISTS`, exclude the SSDT that defines
 `HS03._UPC` (denis-bb's was `ssdt23.dat`; ours may differ) and re-run.
 
-The patched DSDT now carries **two** fixes (OEM rev **0x03**):
+The patched DSDT carries **two** fixes (OEM rev = firmware + 1, i.e. **0x03** on
+current BIOSes):
 
 1. **DSDT load** (step [2], the original fix): delete `NFC0`'s load-time `GNUM` call so
    the table stops aborting mid-load. This is the boot-critical fix — the abort orphans
@@ -69,7 +103,8 @@ The patched DSDT now carries **two** fixes (OEM rev **0x03**):
 
 - `reference/` — denis-bb's `.patch` + `original/` & `patched/` `.dsl` (pulled by
   `reference/fetch.sh`). For diffing only; never boot these directly.
-- `original/`  — raw `acpidump` output. **⚠️ Never committed** — `.gitignore`d because it
+- `original/`  — optional, raw `acpidump` output (old input location; `--table` is preferred). **⚠️ Never committed** — `.gitignore`d because it
   includes the **MSDM** table (the machine's Windows OEM product key). `acpidump -b` emits
   MSDM alongside DSDT/SSDTs, so keep *every* raw dump out of git (see `.gitignore`).
-- `patched/`   — our edited `dsdt.dsl` and compiled `dsdt.aml` (the deliverable).
+- `patched/`   — default `--out`: the compiled tables (the deliverable), `dsdt.dsl` and
+  `clean-fix.patch`.

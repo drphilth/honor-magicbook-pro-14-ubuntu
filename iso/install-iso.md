@@ -1,8 +1,14 @@
 # Step 0 — build the HONOR MagicBook Pro 14 install ISO
 
-The stock Ubuntu installer **won't boot usefully** on this laptop: the OEM DSDT has a load-time
-abort that hides the NVMe drive and breaks the touchpad. So before installing, remaster the Ubuntu
-ISO to carry the corrected DSDT (and a clean touchscreen). This is a one-command, fully reversible
+On BIOS 1.16 and older the stock Ubuntu installer **won't boot usefully** on this laptop: the OEM
+DSDT has a load-time abort that hides the NVMe drive and breaks the touchpad. So before installing,
+remaster the Ubuntu ISO to carry the corrected DSDT (and a clean touchscreen).
+
+> **BIOS 1.17 or later** (check with `sudo dmidecode -s bios-version` or in the firmware setup)
+> fixes that abort in firmware: the stock ISO installs fine, only the touchscreen stays dead.
+> The remastered ISO is then optional (it adds the touchscreen in the live session). Either way,
+> after installing, add the PPA and `sudo apt install honor-magicbook-pro-14` — on these BIOS
+> versions the first boot works without the override, so this can wait until then. This is a one-command, fully reversible
 step — your current install is untouched, and you can rebuild/boot test ISOs freely.
 
 ## Build it

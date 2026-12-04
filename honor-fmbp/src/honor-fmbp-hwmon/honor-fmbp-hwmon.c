@@ -18,25 +18,42 @@
 #define FAN1_LSB 0x2C
 #define FAN2_LSB 0x2E
 
+/*
+ * The two bytes are separate EC reads and the EC keeps updating the word in
+ * between. When the speed crosses a multiple of 256 RPM, a plain lo-then-hi
+ * read can combine an old and a new byte (2559 -> 2560 read as 2815 or 2304).
+ * Read hi, lo, hi and accept lo only if hi did not change around it.
+ */
+#define FAN_READ_TRIES 3
+
 static int read_fan_rpm(u8 lsb, long *val)
 {
-	u8 lo, hi;
-	int ret;
+	u8 lo, hi, hi2;
+	int ret, i;
 
-	ret = ec_read(lsb, &lo);
-	if (ret)
-		return ret;
 	ret = ec_read(lsb + 1, &hi);
 	if (ret)
 		return ret;
-	*val = lo | (hi << 8);
-	return 0;
+	for (i = 0; i < FAN_READ_TRIES; i++) {
+		ret = ec_read(lsb, &lo);
+		if (ret)
+			return ret;
+		ret = ec_read(lsb + 1, &hi2);
+		if (ret)
+			return ret;
+		if (hi2 == hi) {
+			*val = lo | (hi << 8);
+			return 0;
+		}
+		hi = hi2;
+	}
+	return -EAGAIN;
 }
 
 static umode_t honor_hwmon_is_visible(const void *data, enum hwmon_sensor_types type,
 				      u32 attr, int channel)
 {
-	if (type == hwmon_fan && attr == hwmon_fan_input)
+	if (type == hwmon_fan && (attr == hwmon_fan_input || attr == hwmon_fan_label))
 		return 0444;
 	return 0;
 }
@@ -56,13 +73,27 @@ static int honor_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
 	}
 }
 
+static const char * const honor_fan_labels[] = { "fan1", "fan2" };
+
+static int honor_hwmon_read_string(struct device *dev, enum hwmon_sensor_types type,
+				   u32 attr, int channel, const char **str)
+{
+	if (type != hwmon_fan || attr != hwmon_fan_label ||
+	    channel >= ARRAY_SIZE(honor_fan_labels))
+		return -EOPNOTSUPP;
+	*str = honor_fan_labels[channel];
+	return 0;
+}
+
 static const struct hwmon_ops honor_hwmon_ops = {
 	.is_visible = honor_hwmon_is_visible,
 	.read = honor_hwmon_read,
+	.read_string = honor_hwmon_read_string,
 };
 
 static const struct hwmon_channel_info * const honor_hwmon_info[] = {
-	HWMON_CHANNEL_INFO(fan, HWMON_F_INPUT, HWMON_F_INPUT),
+	HWMON_CHANNEL_INFO(fan, HWMON_F_INPUT | HWMON_F_LABEL,
+			   HWMON_F_INPUT | HWMON_F_LABEL),
 	NULL
 };
 
@@ -80,6 +111,7 @@ static const struct dmi_system_id honor_fmbp[] = {
 	} },
 	{ }
 };
+MODULE_DEVICE_TABLE(dmi, honor_fmbp);   /* DMI modalias: udev autoloads on the FMB-P only */
 
 static int __init honor_hwmon_init(void)
 {
