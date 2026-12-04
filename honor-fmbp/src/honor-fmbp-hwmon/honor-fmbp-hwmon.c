@@ -18,19 +18,36 @@
 #define FAN1_LSB 0x2C
 #define FAN2_LSB 0x2E
 
+/*
+ * The two bytes are separate EC reads and the EC keeps updating the word in
+ * between. When the speed crosses a multiple of 256 RPM, a plain lo-then-hi
+ * read can combine an old and a new byte (2559 -> 2560 read as 2815 or 2304).
+ * Read hi, lo, hi and accept lo only if hi did not change around it.
+ */
+#define FAN_READ_TRIES 3
+
 static int read_fan_rpm(u8 lsb, long *val)
 {
-	u8 lo, hi;
-	int ret;
+	u8 lo, hi, hi2;
+	int ret, i;
 
-	ret = ec_read(lsb, &lo);
-	if (ret)
-		return ret;
 	ret = ec_read(lsb + 1, &hi);
 	if (ret)
 		return ret;
-	*val = lo | (hi << 8);
-	return 0;
+	for (i = 0; i < FAN_READ_TRIES; i++) {
+		ret = ec_read(lsb, &lo);
+		if (ret)
+			return ret;
+		ret = ec_read(lsb + 1, &hi2);
+		if (ret)
+			return ret;
+		if (hi2 == hi) {
+			*val = lo | (hi << 8);
+			return 0;
+		}
+		hi = hi2;
+	}
+	return -EAGAIN;
 }
 
 static umode_t honor_hwmon_is_visible(const void *data, enum hwmon_sensor_types type,
