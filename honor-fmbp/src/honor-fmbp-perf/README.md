@@ -36,6 +36,7 @@ Pure Python 3 standard library daemon (`honor-perfd`) + unprivileged CLI (`honor
 ## Prerequisites
 
 - Stock `huawei_wmi` kernel module and mounted `/sys/kernel/debug` (`debugfs`)
+- Kernel lockdown off, which in practice means **Secure Boot disabled**: lockdown (enabled by Secure Boot on Fedora, Ubuntu and most other distributions) blocks writes to the `huawei-wmi` debugfs files. Check with `cat /sys/kernel/security/lockdown`; `[none]` is needed. Under lockdown the service exits at startup with an error saying so.
 - `thermald` running with `--adaptive` (enabled automatically by Arch's default `thermald.service`; check your distro's unit file if using Fedora/Ubuntu)
 - Python 3 (standard library only)
 - Optional: `power-profiles-daemon` or `tuned-ppd` (synced via D-Bus `org.freedesktop.UPower.PowerProfiles`), `libnotify` (`notify-send`)

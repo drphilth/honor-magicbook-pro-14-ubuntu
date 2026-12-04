@@ -9,6 +9,8 @@ ExecStart=/usr/local/libexec/honor-perfd
 RuntimeDirectory=honor-perf
 Restart=on-failure
 RestartSec=3s
+# Unsupported machine / invalid config (see EXIT_* in honor-perfd): restarting won't help.
+RestartPreventExitStatus=69 78
 NoNewPrivileges=yes
 
 [Install]

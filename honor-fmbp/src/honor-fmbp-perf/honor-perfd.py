@@ -19,6 +19,7 @@ from pathlib import Path
 
 DMI = Path('/sys/class/dmi/id')
 WMI = Path('/sys/kernel/debug/huawei-wmi')
+LOCKDOWN = Path('/sys/kernel/security/lockdown')
 VAULT = Path('/sys/devices/platform/INTC1042:00/data_vault')
 DPTF = Path('/sys/bus/acpi/devices/INTC1042:00/physical_node')
 IMOK = Path('/sys/bus/platform/devices/INTC1042:00/imok')
@@ -32,6 +33,11 @@ EVENT = re.compile(rb'Unknown key pressed, code: 0x02a([0156])\b', re.I)
 MODES = ('Smart Mode', 'High Performance')
 TITLE = 'Honor Performance Mode'
 
+# Exit codes that restarting cannot fix (sysexits.h); honor-perf.service lists
+# them in RestartPreventExitStatus= so systemd does not restart in a loop.
+EXIT_UNAVAILABLE = 69  # EX_UNAVAILABLE: not an FMB-P, or kernel lockdown
+EXIT_CONFIG = 78       # EX_CONFIG: invalid /etc/default/honor-perf
+
 # BIOS 1.16 / Core Ultra 5 225H fallback PL2 limits (mW).
 # Fault limits are preserved even if the firmware DataVault cannot be read.
 FALLBACK = dict(
@@ -43,7 +49,12 @@ FALLBACK = dict(
 
 def env_int(name, default):
     raw = os.environ.get(name, '').strip()
-    return int(raw) if raw else default
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError(f'{name} must be an integer, got {raw!r}') from None
 
 
 def env_bool(name, default=True):
@@ -53,12 +64,25 @@ def env_bool(name, default=True):
     return raw not in ('0', 'false', 'no', 'off')
 
 
+# Values energy_performance_preference accepts besides a number 0..255.
+EPP_NAMES = ('default', 'performance', 'balance_performance', 'balance_power', 'power')
+# What power-profiles-daemon/tuned-ppd write for 'balanced' on AC; the kernel
+# reports a written 128 by its name.
+PROFILE_BALANCED_EPP = ('balance_performance', '128')
+
+
 def load_config():
     threshold = env_int('HONOR_PERF_AUTO_HIGH_THRESHOLD', 0)
     if threshold and not (20 <= threshold <= 100):
         raise ValueError('HONOR_PERF_AUTO_HIGH_THRESHOLD must be 0 (off) or 20..100')
     imok_interval = max(0, env_int('HONOR_PERF_IMOK_INTERVAL', 4))
     ac_balanced_epp = os.environ.get('HONOR_PERF_AC_BALANCED_EPP', '64').strip()
+    if ac_balanced_epp and not (
+            ac_balanced_epp in EPP_NAMES
+            or (ac_balanced_epp.isdigit() and int(ac_balanced_epp) <= 255)):
+        raise ValueError(
+            'HONOR_PERF_AC_BALANCED_EPP must be empty, 0..255 or one of '
+            + ', '.join(EPP_NAMES) + f', got {ac_balanced_epp!r}')
     return dict(
         auto_high_threshold=threshold,
         notify=env_bool('HONOR_PERF_NOTIFY', True),
@@ -74,6 +98,17 @@ def check_dmi():
     product = (DMI / 'product_name').read_text().strip()
     if vendor != 'HONOR' or product != 'FMB-P':
         raise RuntimeError(f'Unsupported machine: {vendor!r} / {product!r} (expected HONOR / FMB-P)')
+
+
+def kernel_lockdown():
+    """Return the active lockdown mode ('integrity'/'confidentiality'), or None."""
+    try:
+        match = re.search(r'\[(\w+)\]', LOCKDOWN.read_text())
+    except OSError:
+        return None  # no lockdown LSM
+    if match and match[1] != 'none':
+        return match[1]
+    return None
 
 
 def payload(blob, kind):
@@ -236,6 +271,39 @@ def set_power_profile(profile):
         logging.info('power profile sync skipped: %s', last_exc)
 
 
+def get_power_profile():
+    """Return the active power profile, or None if no profile service answers."""
+    candidates = (
+        [
+            '/usr/bin/busctl', 'get-property',
+            'org.freedesktop.UPower.PowerProfiles',
+            '/org/freedesktop/UPower/PowerProfiles',
+            'org.freedesktop.UPower.PowerProfiles',
+            'ActiveProfile',
+        ],
+        [
+            '/usr/bin/busctl', 'get-property',
+            'net.hadess.PowerProfiles',
+            '/net/hadess/PowerProfiles',
+            'net.hadess.PowerProfiles',
+            'ActiveProfile',
+        ],
+        ['/usr/bin/powerprofilesctl', 'get'],
+    )
+    for argv in candidates:
+        try:
+            out = subprocess.run(
+                argv, check=True, timeout=2, capture_output=True, text=True,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        # busctl prints 's "balanced"', powerprofilesctl just 'balanced'.
+        match = re.fullmatch(r'(?:s )?"?([\w-]+)"?\s*', out)
+        if match:
+            return match[1]
+    return None
+
+
 def notify(body):
     seats = active_uids()
     for bus in Path('/run/user').glob('[0-9]*/bus'):
@@ -277,6 +345,21 @@ def set_epp(mode, ac, ac_balanced_epp='64'):
     for path in CPUFREQ.glob('policy*/energy_performance_preference'):
         try:
             path.write_text(value + '\n')
+        except OSError:
+            pass
+
+
+def restore_ac_balanced_epp(value):
+    """Re-apply the AC Smart Mode EPP where the profile daemon reset it.
+
+    Switching the desktop's power profile back to balanced makes
+    power-profiles-daemon (or tuned-ppd) write balance_performance again. Only
+    that value is replaced, so a power-saver or performance choice stays.
+    """
+    for path in CPUFREQ.glob('policy*/energy_performance_preference'):
+        try:
+            if path.read_text().strip() in PROFILE_BALANCED_EPP:
+                path.write_text(value + '\n')
         except OSError:
             pass
 
@@ -332,6 +415,7 @@ class Controller:
         self.sleep_offset = self.offset()
         self.last_pl1 = None
         self.last_epp_key = None
+        self.last_state = None
         self.next_imok = 0
 
     @staticmethod
@@ -344,12 +428,25 @@ class Controller:
 
     def observe(self, state, announce=True):
         mode, ac, _, oem = state
+        first = self.mode is None
         changed = self.mode != mode and confirmed(mode, ac, oem)
+        keep_epp = False
         if changed and self.config['sync_ppd']:
-            set_power_profile(('balanced', 'performance')[mode])
+            # At startup in Smart Mode, keep the profile the user chose (e.g.
+            # power-saver, which the profile daemon restores at boot); only undo
+            # a 'performance' left over from High Performance.
+            profile = None if mode or not first else get_power_profile()
+            if mode or not first or profile == 'performance':
+                set_power_profile(('balanced', 'performance')[mode])
+            else:
+                # The kept profile set its own EPP; don't overwrite it.
+                keep_epp = profile not in (None, 'balanced')
         if changed or self.last_epp_key != (mode, ac):
-            set_epp(mode, ac, self.config['ac_balanced_epp'])
+            if not keep_epp:
+                set_epp(mode, ac, self.config['ac_balanced_epp'])
             self.last_epp_key = (mode, ac)
+        elif not mode and ac and self.config['ac_balanced_epp']:
+            restore_ac_balanced_epp(self.config['ac_balanced_epp'])
         wanted = target(ac, oem, self.targets) * 1000
         if number(PL2) != wanted:
             PL2.write_text(str(wanted))
@@ -464,16 +561,25 @@ class Controller:
             if eligible:
                 self.armed = False
 
+        self.last_state = state
         if command:
-            mode, ac, capacity, _ = state
-            if not auto_enabled:
-                policy = 'manual'
-            elif self.manual_balanced_override:
-                policy = 'manual-override (Smart)'
-            else:
-                policy = f'auto (>={threshold}% AC)'
-            supply = 'AC' if ac else 'Battery'
-            return f'{MODES[mode]} · {supply} {capacity}% · {limits()} · {policy}'
+            return self.status(state)
+
+    def status(self, state=None):
+        """Describe a state, by default the one from the last poll (no WMI call)."""
+        mode, ac, capacity, _ = state or self.last_state
+        threshold = self.config['auto_high_threshold']
+        if not threshold:
+            policy = 'manual'
+        elif self.manual_balanced_override:
+            policy = 'manual-override (Smart)'
+        else:
+            policy = f'auto (>={threshold}% AC)'
+        supply = 'AC' if ac else 'Battery'
+        text = f'{MODES[mode]} · {supply} {capacity}% · {limits()} · {policy}'
+        if self.targets is FALLBACK:
+            text += ' · PL2 table: BIOS 1.16 225H fallback (DataVault unreadable)'
+        return text
 
 
 def read_events(fd):
@@ -491,10 +597,39 @@ def read_events(fd):
             yield int(match[1])
 
 
+class ErrorLog:
+    """Log a repeating main-loop error once, and note when it clears.
+
+    Without this a missing huawei-wmi module or unmounted debugfs logged the
+    same warning every 2 s for as long as the daemon ran.
+    """
+
+    def __init__(self):
+        self.last = None
+
+    def report(self, exc):
+        """Call from an except block."""
+        expected = isinstance(exc, (ValueError, OSError))
+        text = str(exc) if expected else f'{type(exc).__name__}: {exc}'
+        if text == self.last:
+            return
+        self.last = text
+        if expected:
+            logging.warning('%s', text)
+        else:
+            logging.exception('Unexpected error, continuing')
+
+    def ok(self):
+        if self.last is not None:
+            logging.info('Recovered (last error: %s)', self.last)
+            self.last = None
+
+
 def serve_client(listener, controller):
     client, _ = listener.accept()
     with client:
         client.settimeout(0.3)
+        command = None
         try:
             command = client.recv(64).decode('ascii')
             _, uid, _ = struct.unpack(
@@ -502,9 +637,17 @@ def serve_client(listener, controller):
             )
             if command != 'status' and uid and uid not in active_uids():
                 raise ValueError('changing mode requires root or an active local session')
-            result = 'OK ' + controller.update(command)
+            # Anyone may ask for status: answer from the last poll instead of
+            # running WMI calls and the mode policy for every request.
+            if command == 'status' and controller.last_state is not None:
+                result = 'OK ' + controller.status()
+            else:
+                result = 'OK ' + controller.update(command)
         except (ValueError, OSError) as exc:
             result = 'ERR ' + str(exc)
+        except Exception:  # answer the client; the daemon keeps running
+            logging.exception('Unexpected error handling %r', command)
+            result = 'ERR internal error, see journalctl -u honor-perf'
         try:
             client.sendall(result.encode())
         except OSError:
@@ -513,17 +656,30 @@ def serve_client(listener, controller):
 
 def main():
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
-    config = load_config()
+    try:
+        config = load_config()
+    except ValueError as exc:
+        logging.error('/etc/default/honor-perf: %s', exc)
+        return EXIT_CONFIG
     if not config['ignore_dmi']:
         try:
             check_dmi()
         except (OSError, RuntimeError) as exc:
             logging.error('%s', exc)
-            return 1
+            return EXIT_UNAVAILABLE
+    # Lockdown refuses writes to huawei-wmi's debugfs 'arg' file, so every
+    # GTUB/STUB call would fail; most distributions enable it under Secure Boot.
+    lockdown = kernel_lockdown()
+    if lockdown:
+        logging.error(
+            'Kernel lockdown (%s) blocks the huawei-wmi debugfs interface this daemon '
+            'needs; it is usually enabled by Secure Boot. Disable Secure Boot to use '
+            'honor-perf.', lockdown)
+        return EXIT_UNAVAILABLE
     try:
         targets = parse_vault(VAULT.read_bytes())
     except (OSError, ValueError, struct.error, lzma.LZMAError) as exc:
-        logging.warning('DataVault: %s; using BIOS 1.16 225H fallback', exc)
+        logging.warning('DataVault: %s; using BIOS 1.16 225H fallback PL2 table', exc)
         targets = FALLBACK
     controller = Controller(targets, config=config)
     fd = os.open('/dev/kmsg', os.O_RDONLY | os.O_NONBLOCK)
@@ -534,6 +690,7 @@ def main():
         os.chmod(SOCKET, 0o666)
         listener.listen(8)
         due = time.monotonic()
+        errors = ErrorLog()
         while True:
             ready, _, _ = select.select([fd, listener], [], [], max(0, due - time.monotonic()))
             try:
@@ -543,10 +700,12 @@ def main():
                 if time.monotonic() >= due:
                     due = time.monotonic() + 2
                     controller.update()
+                    errors.ok()
                 if listener in ready:
                     serve_client(listener, controller)
-            except (ValueError, OSError) as exc:
-                logging.warning('%s', exc)
+            # Keep looping whatever fails: the loop also sends the imok keep-alive.
+            except Exception as exc:
+                errors.report(exc)
 
 
 if __name__ == '__main__':
