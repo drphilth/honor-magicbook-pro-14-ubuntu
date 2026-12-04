@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Based on honor-perf.service from yhshzh/honor-fmbp-perf v0.1.3
+# (src/honor-fmbp-perf/honor-perf.service); Debian paths.
+[Unit]
+Description=HONOR MagicBook Pro 14 (FMB-P) performance mode daemon
+Documentation=file:///usr/share/doc/honor-fmbp-perf/README.Debian
+After=thermald.service sys-kernel-debug.mount systemd-logind.service
+
+[Service]
+EnvironmentFile=-/etc/default/honor-perf
+ExecStart=/usr/libexec/honor-perfd
+RuntimeDirectory=honor-perf
+Restart=on-failure
+RestartSec=3s
+# Unsupported machine or kernel lockdown (69), invalid config (78): the daemon
+# exits with a clear error, and restarting won't help.
+RestartPreventExitStatus=69 78
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

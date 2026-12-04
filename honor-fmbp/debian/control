@@ -2,7 +2,7 @@ Source: honor-fmbp
 Section: kernel
 Priority: optional
 Maintainer: Philip Walsh <packages@drphilth.com>
-Build-Depends: debhelper-compat (= 13), dh-dkms
+Build-Depends: debhelper-compat (= 13), dh-dkms, python3:any <!nocheck>
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
@@ -79,6 +79,24 @@ Description: HONOR MagicBook Pro 14 (FMB-P) PPA apt source and signing key
  installer chroot while offline. The repository itself is only contacted later,
  on apt update/upgrade, once the machine is booted with networking.
 
+Package: honor-fmbp-perf
+Architecture: all
+Depends: python3, thermald, ${misc:Depends}
+Recommends: libnotify-bin
+Description: HONOR MagicBook Pro 14 (FMB-P) High Performance Mode daemon (optional)
+ yhshzh's honor-fmbp-perf (v0.1.3): a small daemon (honor-perfd) and CLI
+ (honor-perf) that bring the FMB-P's High Performance Mode to Linux until
+ huawei-wmi gains platform_profile support and thermald handles the Intel DTT
+ keep-alive. It sends the DTT "imok" keep-alive while thermald runs, which
+ lifts the EC's 50 W package-power clamp; syncs PL2 from the firmware's DTT
+ DataVault; switches the EC mode (Fn+P or `honor-perf high|balanced`) via
+ the huawei-wmi debugfs interface; sets EPP 64 on AC in balanced mode; and
+ keeps power-profiles-daemon in step.
+ .
+ Needs kernel lockdown off (Secure Boot disabled): lockdown blocks the
+ debugfs writes; the service then stops at startup with an error saying so.
+ On other hardware it stops the same way.
+
 Package: honor-magicbook-pro-14
 Architecture: all
 Depends: honor-fmbp-hwmon-dkms (= ${source:Version}),
@@ -91,6 +109,7 @@ Depends: honor-fmbp-hwmon-dkms (= ${source:Version}),
          libpam-fprintd,
          ${misc:Depends}
 Recommends: honor-fmbp-libfprint-sdcp, gnome-shell-extension-manager
+Suggests: honor-fmbp-perf
 Description: HONOR MagicBook Pro 14 2025 (FMB-P) Ubuntu enablement (metapackage)
  Installs everything needed to run Ubuntu on the HONOR MagicBook Pro 14
  2025 (FMB-P): the corrected boot-critical DSDT, fan and keyboard
