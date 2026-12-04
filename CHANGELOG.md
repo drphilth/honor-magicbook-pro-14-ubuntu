@@ -8,6 +8,15 @@ readable summary.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- **`honor-fmbp-diag`** (in `honor-fmbp-config`): a read-only status report to paste
+  into bug reports — firmware, DSDT override state (selected variant, whether it is in
+  the initramfs, a GRUB-loaded table shadowing it), devices, drivers, DKMS, battery and
+  package versions. No serial numbers, UUIDs or MAC addresses. Ported from colorcube's
+  Fedora/Arch collection, so reports compare across distributions.
+
 ## [1.0.5] — 2026-07-11
 
 ### Fixed
@@ -72,6 +81,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   corrected DSDT as an initramfs early ACPI override, udev/hwdb input quirks, and the
   `honor-magicbook-pro-14` metapackage.
 
+[Unreleased]: https://github.com/drphilth/honor-magicbook-pro-14-ubuntu/commits/main
 [1.0.5]: https://github.com/drphilth/honor-magicbook-pro-14-ubuntu/commits/main
 [1.0.4]: https://github.com/drphilth/honor-magicbook-pro-14-ubuntu/commits/main
 [1.0.3]: https://github.com/drphilth/honor-magicbook-pro-14-ubuntu/commits/main

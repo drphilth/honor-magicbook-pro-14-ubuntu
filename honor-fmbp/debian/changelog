@@ -1,3 +1,14 @@
+honor-fmbp (1.0.6) UNRELEASED; urgency=medium
+
+  * honor-fmbp-config: ship /usr/bin/honor-fmbp-diag, a read-only Markdown
+    status report for bug reports (firmware, DSDT override state incl.
+    initramfs contents and GRUB-loaded tables, devices, drivers, DKMS,
+    battery, package versions). No serials, UUIDs, MACs or MSDM. Ported
+    from colorcube/Linux-on-Honor-Magicbook-14-Pro (tools/honor-fmbp-diag,
+    GPL-2.0-or-later) with Debian package names and paths.
+
+ -- Manuel Rüger <manuel@rueg.eu>  Fri, 04 Dec 2026 13:19:33 +0100
+
 honor-fmbp (1.0.5) resolute; urgency=medium
 
   * honor-fmbp-hwmon-dkms, honor-fmbp-kbdlight-dkms: ship a modules-load.d
